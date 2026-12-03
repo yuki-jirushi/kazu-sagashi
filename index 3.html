@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1分数字探し</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 明るく、でも静か。すき間の1分で遊ぶ道具
+   IDEA: 新聞の脳トレ欄のマス目を、手のひらサイズにしたもの
+   PICTURE: 大きな数字のマス目そのもの
+   COLOUR and TYPE: 白い紙・黒インク・蛍光ペンの黄。丸ゴシックの太い数字
+   LAYOUT: 上に残り時間と点数、まん中にマス目、下に文字の大きさ */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#111111,#f4f4f4);--sub:light-dark(#555,#bbb);--cell:light-dark(#f2f2f2,#232323);--hi:#ffd400;--ok:#14a44d;--ng:#e0301e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:16px max(4vw,14px) 32px}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:4px 0 6px;font-weight:800;text-wrap:balance}
+h1 span{background:linear-gradient(transparent 58%,var(--hi) 58%)}
+.lead{margin:0 0 14px;color:var(--sub)}
+.bar{display:flex;gap:10px;align-items:stretch;margin-bottom:12px}
+.box{flex:1;border:3px solid var(--ink);border-radius:14px;padding:6px 12px}
+.box small{display:block;font-size:14px;color:var(--sub)}
+.box b{font-size:34px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
+.meter{height:10px;border-radius:5px;background:var(--cell);overflow:hidden;margin-bottom:14px}
+.meter i{display:block;height:100%;background:var(--ink);width:100%;transition:width .2s linear}
+.q{font-size:20px;font-weight:800;margin:0 0 10px;min-height:1.6em}
+.q mark{background:var(--hi);color:#111;padding:0 6px;border-radius:6px}
+.grid{display:grid;gap:8px;aspect-ratio:1;width:100%}
+.grid button{font-family:inherit;font-size:var(--fs,40px);font-weight:800;line-height:1;color:var(--ink);background:var(--cell);border:0;border-radius:12px;min-height:44px;cursor:pointer;touch-action:manipulation;font-variant-numeric:tabular-nums}
+.grid button:focus-visible,.btn:focus-visible,.seg button:focus-visible{outline:4px solid var(--hi);outline-offset:2px}
+.grid button.ok{background:var(--ok);color:#fff}
+.grid button.ng{background:var(--ng);color:#fff;animation:shake .25s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media(prefers-reduced-motion:reduce){.grid button.ng{animation:none}.meter i{transition:none}}
+.panel{border:3px solid var(--ink);border-radius:18px;padding:20px;text-align:center}
+.panel .big{font-size:clamp(56px,18vw,88px);font-weight:800;line-height:1}
+.btn{display:inline-block;font-family:inherit;font-size:24px;font-weight:800;line-height:1;background:var(--hi);color:#111;border:3px solid #111;border-radius:14px;padding:16px 28px;min-height:56px;cursor:pointer;margin-top:14px}
+.seg{display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap}
+.seg span{color:var(--sub);font-size:17px}
+.seg button{font-family:inherit;font-size:18px;font-weight:500;line-height:1;color:var(--ink);background:var(--cell);border:2px solid transparent;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--ink);font-weight:800}
+.note{font-size:14px;color:var(--sub);margin-top:18px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1><span>1分</span>数字探し</h1>
+  <p class="lead">ひとつだけ違う数字を、できるだけたくさん見つけよう。</p>
+
+  <div class="bar">
+    <div class="box"><small>残り</small><b id="time">60</b><small style="display:inline"> 秒</small></div>
+    <div class="box"><small>見つけた数</small><b id="score">0</b></div>
+  </div>
+  <div class="meter"><i id="meter"></i></div>
+
+  <section id="start" class="panel">
+    <div class="big">60秒</div>
+    <p>マス目の中に、<b>ひとつだけ違う数字</b>があります。<br>見つけたらタッチ。まちがえると3秒減ります。</p>
+    <p id="best0" class="note"></p>
+    <button class="btn" id="go">スタート</button>
+  </section>
+
+  <section id="play" hidden>
+    <p class="q" id="q"></p>
+    <div class="grid" id="grid" role="grid" aria-label="数字のマス目"></div>
+  </section>
+
+  <section id="end" class="panel" hidden>
+    <p style="margin:0">今回の記録</p>
+    <div class="big" id="final">0</div>
+    <p id="rank" style="font-weight:800;font-size:20px;margin:8px 0 0"></p>
+    <p id="best1" class="note"></p>
+    <button class="btn" id="again">もう一度</button>
+  </section>
+
+  <div class="seg" role="group" aria-label="文字の大きさ">
+    <span>文字の大きさ</span>
+    <button data-s="1" aria-pressed="false">ふつう</button>
+    <button data-s="2" aria-pressed="true">大きい</button>
+    <button data-s="3" aria-pressed="false">特大</button>
+  </div>
+  <p class="note">YouTube「のうとれ」の数字探しを、スマホで遊べるようにした試作版です。</p>
+</main>
+<script>
+{
+const PAIRS=[["13","18"],["39","38"],["56","58"],["68","86"],["71","17"],["25","52"],["88","89"],["69","96"],["33","38"],["81","18"],["60","80"],["53","35"],["06","09"],["98","89"],["16","19"]];
+const LIMIT=60,PEN=3;
+const $=id=>document.getElementById(id);
+let size=2,score=0,left=LIMIT,timer=null,end=0,busy=false;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const saved=+store.get("ns_size");if(saved>=1&&saved<=3)size=saved;
+function maxN(){return size===1?6:size===2?5:4}
+function gridN(){return Math.min(maxN(),3+Math.floor(score/3))}
+function fontPx(n){const w=$("grid").clientWidth||Math.min(innerWidth-28,532);return Math.floor((w/n)*0.42)}
+function showBest(){const b=+store.get("ns_best")||0;const t=b?`これまでの最高：${b}個`:"";$("best0").textContent=t;$("best1").textContent=t}
+function paintSize(){document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.s===size)))}
+function round(){
+  const n=gridN(),p=PAIRS[Math.floor(Math.random()*PAIRS.length)];
+  const flip=Math.random()<.5,base=flip?p[1]:p[0],odd=flip?p[0]:p[1];
+  const at=Math.floor(Math.random()*n*n);
+  const g=$("grid");g.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
+  g.innerHTML=Array.from({length:n*n},(_,i)=>`<button data-i="${i}" aria-label="${i===at?odd:base}">${i===at?odd:base}</button>`).join("");
+  g.style.setProperty("--fs",fontPx(n)+"px");
+  g.dataset.at=at;
+  $("q").innerHTML=`<mark>${base}</mark> 以外の数字を探せ！`;
+  busy=false;
+}
+function tick(){
+  left=Math.max(0,(end-Date.now())/1000);
+  $("time").textContent=Math.ceil(left);
+  $("meter").style.width=(left/LIMIT*100)+"%";
+  if(left<=0)finish();
+}
+function ev(n){try{if(window.goatcounter&&goatcounter.count)goatcounter.count({path:n,title:n,event:true})}catch(e){}}
+function start(){
+  ev("start");
+  score=0;$("score").textContent=0;
+  end=Date.now()+LIMIT*1000;
+  $("start").hidden=true;$("end").hidden=true;$("play").hidden=false;
+  round();clearInterval(timer);timer=setInterval(tick,100);tick();
+}
+function finish(){
+  clearInterval(timer);timer=null;
+  $("play").hidden=true;$("end").hidden=false;
+  $("final").textContent=score+"個";
+  $("rank").textContent=score>=25?"すばらしい集中力！":score>=15?"いい調子です":score>=8?"まずまず。明日はもっといける":"慣れると数が伸びます";
+  ev("finish-"+(score>=25?"25plus":score>=15?"15-24":score>=8?"8-14":"0-7"));
+  const b=+store.get("ns_best")||0;if(score>b)store.set("ns_best",score);
+  showBest();
+}
+$("grid").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||busy||!timer)return;
+  if(b.dataset.i===$("grid").dataset.at){
+    busy=true;b.classList.add("ok");score++;$("score").textContent=score;
+    setTimeout(round,180);
+  }else{
+    b.classList.remove("ng");void b.offsetWidth;b.classList.add("ng");
+    end-=PEN*1000;tick();
+  }
+});
+$("go").addEventListener("click",start);
+$("again").addEventListener("click",start);
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{
+  size=+b.dataset.s;store.set("ns_size",size);paintSize();
+  if(timer)round();
+}));
+addEventListener("resize",()=>{if(timer){const n=gridN();$("grid").style.setProperty("--fs",fontPx(n)+"px")}});
+paintSize();showBest();
+}
+</script>
+<script data-goatcounter="https://yukijirushi.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
